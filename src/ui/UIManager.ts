@@ -63,6 +63,7 @@ export class UIManager {
   private hudHitBanner!: HTMLElement;
   private hudResValues = new Map<string, HTMLElement>();
   private hudBonusPill!: HTMLElement;
+  private hudCampBtn!: HTMLButtonElement;
 
   private menuBestEl!: HTMLElement;
   private menuGoldEl!: HTMLElement;
@@ -74,6 +75,8 @@ export class UIManager {
   private campCpEl!: HTMLElement;
   private campBestEl!: HTMLElement;
   private campGridEl!: HTMLElement;
+  private campDrawerEl!: HTMLElement;
+  private campDistBannerEl!: HTMLElement;
   private campTabBtns = new Map<CampTab, HTMLButtonElement>();
 
   private resultsTitleEl!: HTMLElement;
@@ -260,8 +263,9 @@ export class UIManager {
     }
     this.hudResValues.set('bonus', el.querySelector('#hud-res-bonus')!);
 
+    this.hudCampBtn = el.querySelector('#btn-hud-camp') as HTMLButtonElement;
     el.querySelector('#btn-hud-pause')!.addEventListener('click', () => GameManager.getInstance().togglePause());
-    el.querySelector('#btn-hud-camp')!.addEventListener('click', () => GameManager.getInstance().endRunEarlyAndReturnCamp());
+    this.hudCampBtn.addEventListener('click', () => GameManager.getInstance().endRunEarlyAndReturnCamp());
 
     // Mobile/clickable touch controls
     const inp = InputManager.getInstance();
@@ -359,7 +363,12 @@ export class UIManager {
         </div>
       </div>
 
-      <div class="panel-card camp-drawer">
+      <div id="camp-dist-banner" class="dist-banner">
+        <span>🎁 Floof is delivering resources to friends...</span>
+        <button id="btn-skip-dist" class="btn btn-cream btn-sm">Skip ⏭</button>
+      </div>
+
+      <div class="panel-card camp-drawer" id="camp-drawer">
         <div class="camp-tabs">
           <div class="tab-group" id="camp-tab-buttons"></div>
           <button id="btn-camp-reset" class="btn btn-cream btn-sm" title="Reset all progress">↺ Reset Save</button>
@@ -375,6 +384,11 @@ export class UIManager {
     this.campCpEl = el.querySelector('#camp-cp')!;
     this.campBestEl = el.querySelector('#camp-best')!;
     this.campGridEl = el.querySelector('#camp-grid')!;
+    this.campDrawerEl = el.querySelector('#camp-drawer')!;
+    this.campDistBannerEl = el.querySelector('#camp-dist-banner')!;
+    el.querySelector('#btn-skip-dist')!.addEventListener('click', () => {
+      CampManager.getInstance().skipDistributionSequence();
+    });
 
     const tabs: { id: CampTab; label: string }[] = [
       { id: 'deliveries', label: '📦 Deliveries' },
@@ -443,6 +457,10 @@ export class UIManager {
       this.hudBpFill.classList.toggle('warn', ratio >= 0.72 && ratio < 1);
       this.hudBpFill.classList.toggle('full', ratio >= 1);
 
+      const isFull = ratio >= 1;
+      this.hudCampBtn.classList.toggle('btn-camp-ready', isFull);
+      this.hudCampBtn.textContent = isFull ? '🏕 Pack Full! Return' : '🏕 Camp';
+
       for (const k of PRIMARY_RESOURCES) {
         const el = this.hudResValues.get(k);
         if (el) el.textContent = String(items[k] ?? 0);
@@ -451,6 +469,17 @@ export class UIManager {
       const bonusEl = this.hudResValues.get('bonus');
       if (bonusEl) bonusEl.textContent = String(bonus);
       this.hudBonusPill.style.display = bonus > 0 ? 'inline-flex' : 'none';
+    });
+
+    gameEvents.on('camp:distributionStarted', () => {
+      this.campDrawerEl.style.display = 'none';
+      this.campDistBannerEl.classList.add('active');
+    });
+
+    gameEvents.on('camp:distributionFinished', () => {
+      this.campDistBannerEl.classList.remove('active');
+      this.campDrawerEl.style.display = 'flex';
+      this.renderCampTab();
     });
 
     gameEvents.on('score:updated', ({ distance, speed, combo }) => {
@@ -552,6 +581,7 @@ export class UIManager {
     this.campCpEl.textContent = String(cp);
     this.campBestEl.textContent = `${ScoreManager.getInstance().getBestDistance()} m`;
 
+    const prevScroll = this.campGridEl.scrollTop;
     this.campGridEl.innerHTML = '';
 
     if (this.activeCampTab === 'deliveries') {
@@ -765,6 +795,7 @@ export class UIManager {
       `;
       this.campGridEl.appendChild(card);
     });
+    this.campGridEl.scrollTop = prevScroll;
   }
 
   private showToast(message: string, tone: 'info' | 'success' | 'warn' | 'danger'): void {

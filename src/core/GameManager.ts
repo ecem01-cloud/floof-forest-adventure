@@ -67,6 +67,8 @@ export class GameManager {
 
   private sceneMgr!: SceneManager;
   private lastRunSummary: RunSummary | null = null;
+  private pendingBankedForCamp: RunSummary['bankedBreakdown'] | null = null;
+  private gateRespawnTimer = 0;
 
   private readonly tmpCamPos = new THREE.Vector3();
   private readonly tmpCamLook = new THREE.Vector3();
@@ -187,8 +189,13 @@ export class GameManager {
 
     gameEvents.on('backpack:full', () => {
       this.audio.playBackpackFull();
+      this.tmpBurstPos.copy(this.player.getPosition());
+      this.tmpBurstPos.y += 1.05;
+      this.sceneMgr.spawnBurst(this.tmpBurstPos, 0x6ef29e, 16, 5.0, 8, 0.7);
+      this.level.spawnCampGate(-95);
+      this.gateRespawnTimer = 18;
       gameEvents.emit('toast', {
-        message: 'Backpack full! Return to camp to deliver or upgrade.',
+        message: '🎒 Çanta doldu! Yeşil kapıdan geç veya "Kampa Dön" butonuna bas!',
         tone: 'warn',
       });
     });
@@ -272,6 +279,12 @@ export class GameManager {
       this.tmpCamPos.set(3.2, 9.2, 16.4);
       this.tmpCamLook.set(0, -1.05, 0.2);
       this.sceneMgr.setCameraTarget(this.tmpCamPos, this.tmpCamLook, prev !== GameState.CAMP);
+
+      if (this.pendingBankedForCamp) {
+        const toDistribute = this.pendingBankedForCamp;
+        this.pendingBankedForCamp = null;
+        this.camp.playDistributionSequence(toDistribute);
+      }
     }
 
     gameEvents.emit('game:stateChanged', { prev, next });
@@ -279,6 +292,8 @@ export class GameManager {
 
   startRun(): void {
     this.audio.playClick();
+    this.pendingBankedForCamp = null;
+    this.gateRespawnTimer = 0;
     this.setState(GameState.PLAYING);
   }
 
@@ -294,7 +309,7 @@ export class GameManager {
   endRunEarlyAndReturnCamp(): void {
     this.audio.playClick();
     if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
-      this.finishRun(false);
+      this.finishRun(false, true);
     } else {
       this.setState(GameState.CAMP);
     }
@@ -329,9 +344,11 @@ export class GameManager {
     this.level.setEnvironment(envId);
   }
 
-  private finishRun(endedByDeath: boolean): void {
+  private finishRun(endedByDeath: boolean, directToCamp = false): void {
     if (endedByDeath) {
       this.audio.playGameOver();
+    } else {
+      this.audio.playDelivery();
     }
     const envId = this.camp.getSelectedEnvironment();
     const collectedBeforeLoss = this.backpack.getCollectedBeforeLoss();
@@ -358,10 +375,11 @@ export class GameManager {
       maxSpeedReached: this.score.getMaxSpeedReached(),
     };
     this.lastRunSummary = summary;
+    this.pendingBankedForCamp = itemsBanked > 0 ? bankedBreakdown : null;
     this.camp.recordRunCompleted(goldFromRun);
     this.persistProgress();
     gameEvents.emit('run:ended', summary);
-    this.setState(GameState.RESULTS);
+    this.setState(directToCamp ? GameState.CAMP : GameState.RESULTS);
   }
 
   private update(dt: number): void {
@@ -384,7 +402,20 @@ export class GameManager {
       const speed = this.score.getCurrentSpeed();
 
       this.player.update(dt, speed, this.health.isInvulnerable);
-      this.level.update(dt, speed, this.obstacles, this.collectibles, true);
+      const crossedCampGate = this.level.update(dt, speed, this.obstacles, this.collectibles, true);
+      if (crossedCampGate) {
+        this.finishRun(false, true);
+        return;
+      }
+
+      if (this.backpack.isFull()) {
+        this.gateRespawnTimer -= dt;
+        if (this.gateRespawnTimer <= 0) {
+          this.level.spawnCampGate(-95);
+          this.gateRespawnTimer = 18;
+        }
+      }
+
       this.obstacles.update(dt, speed, () => this.score.registerDodge());
       this.collectibles.update(dt, speed);
 
@@ -458,12 +489,12 @@ export class GameManager {
         });
       }
 
-      // Dynamic chase camera with subtle lateral follow & speed FOV rush
+      // Dynamic chase camera with lateral follow, subtle banking roll & speed FOV rush
       const px = this.player.getPosition().x;
       const py = this.player.getPosition().y;
       this.tmpCamPos.set(px * 0.56, 4.7 + py * 0.35, 8.2);
       this.tmpCamLook.set(px * 0.38, 1.4 + py * 0.2, -6.5);
-      this.sceneMgr.setCameraTarget(this.tmpCamPos, this.tmpCamLook);
+      this.sceneMgr.setCameraTarget(this.tmpCamPos, this.tmpCamLook, false, -px * 0.014);
       this.sceneMgr.setFov(56 + (speed - 13.5) * 0.52, dt);
       this.sceneMgr.update(dt);
       return;

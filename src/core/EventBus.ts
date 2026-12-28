@@ -56,6 +56,8 @@ export interface GameEventMap {
     campPointsEarned: number;
     newOrder: DeliveryOrder;
   };
+  'camp:distributionStarted': { totalItems: number };
+  'camp:distributionFinished': { deliveriesCompleted: number; goldEarned: number; cpEarned: number };
   'toast': { message: string; tone: 'info' | 'success' | 'warn' | 'danger' };
   'audio:muteChanged': { muted: boolean };
   'input:action': { action: 'left' | 'right' | 'jump' | 'slide' | 'pause' };

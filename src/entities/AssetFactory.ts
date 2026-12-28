@@ -23,8 +23,33 @@ export class AssetFactory {
     return g;
   }
 
+  static getNoiseBumpTexture(keyName = 'noise_bump', contrast = 42): THREE.CanvasTexture {
+    const key = `bump_${keyName}_${contrast}`;
+    const cached = this.textures.get(key);
+    if (cached) return cached;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d')!;
+    const img = ctx.createImageData(256, 256);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 128 + Math.floor((Math.random() - 0.5) * contrast * 2);
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.textures.set(key, tex);
+    return tex;
+  }
+
   static getDirtPathTexture(baseHex: string, laneHex: string): THREE.CanvasTexture {
-    const key = `dirt_${baseHex}_${laneHex}`;
+    const key = `dirt_v2_${baseHex}_${laneHex}`;
     const cached = this.textures.get(key);
     if (cached) return cached;
 
@@ -36,33 +61,48 @@ export class AssetFactory {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle worn tracks for the 3 runner lanes
+    // Subtle organic earth grain
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(42,26,12,0.08)' : 'rgba(255,238,210,0.06)';
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 18, 3 + Math.random() * 9, Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Worn footpath tracks for the 3 runner lanes
     const laneXs = [100, 256, 412];
-    ctx.fillStyle = laneHex;
-    ctx.globalAlpha = 0.25;
     for (const lx of laneXs) {
-      ctx.fillRect(lx - 42, 0, 84, 512);
+      const grad = ctx.createLinearGradient(lx - 48, 0, lx + 48, 0);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.5, laneHex);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = grad;
+      ctx.fillRect(lx - 48, 0, 96, 512);
     }
     ctx.globalAlpha = 1;
 
-    // Soft dashed stepping accents between lanes
-    ctx.fillStyle = '#fff5dc';
-    ctx.globalAlpha = 0.16;
-    for (const sepX of [178, 334]) {
-      for (let y = 0; y < 512; y += 64) {
-        ctx.fillRect(sepX - 4, y + 10, 8, 28);
-      }
-    }
-    ctx.globalAlpha = 1;
+    // Mossy stone & root edge shading along both borders
+    const edgeL = ctx.createLinearGradient(0, 0, 38, 0);
+    edgeL.addColorStop(0, 'rgba(44,74,34,0.45)');
+    edgeL.addColorStop(1, 'rgba(44,74,34,0)');
+    ctx.fillStyle = edgeL;
+    ctx.fillRect(0, 0, 38, 512);
 
-    // Scattered stylized pebbles
-    for (let i = 0; i < 140; i++) {
+    const edgeR = ctx.createLinearGradient(474, 0, 512, 0);
+    edgeR.addColorStop(0, 'rgba(44,74,34,0)');
+    edgeR.addColorStop(1, 'rgba(44,74,34,0.45)');
+    ctx.fillStyle = edgeR;
+    ctx.fillRect(474, 0, 38, 512);
+
+    // Occasional flat stepping flagstones & pebbles
+    for (let i = 0; i < 160; i++) {
       const px = Math.random() * 512;
       const py = Math.random() * 512;
-      const pr = 2 + Math.random() * 5;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,244,218,0.22)' : 'rgba(62,40,22,0.18)';
+      const pr = 2 + Math.random() * 6;
+      ctx.fillStyle = i % 4 === 0 ? 'rgba(255,244,218,0.18)' : 'rgba(54,34,18,0.2)';
       ctx.beginPath();
-      ctx.ellipse(px, py, pr * 1.2, pr * 0.85, Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.ellipse(px, py, pr * 1.25, pr * 0.85, Math.random() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -484,27 +524,46 @@ export class AssetFactory {
 
   static createStylizedTree(foliageColor: number, isPine = true, scale = 1): THREE.Group {
     const tree = new THREE.Group();
-    const trunkMat = this.getStdMat('env_trunk', { color: 0x6e472c, roughness: 0.92 });
-    const leafMat = this.getStdMat(`env_leaf_${foliageColor}`, { color: foliageColor, roughness: 0.85 });
+    const barkBump = this.getNoiseBumpTexture('bark', 55);
+    const trunkMat = this.getStdMat('env_trunk_v2', {
+      color: 0x613d24,
+      roughness: 0.94,
+      bumpMap: barkBump,
+      bumpScale: 0.08,
+    });
+    const leafMat = this.getStdMat(`env_leaf_v2_${foliageColor}`, {
+      color: foliageColor,
+      roughness: 0.84,
+      bumpMap: barkBump,
+      bumpScale: 0.03,
+    });
 
     const trunk = new THREE.Mesh(
-      this.getGeo('tree_trunk', () => new THREE.CylinderGeometry(0.24, 0.38, 2.4, 7)),
+      this.getGeo('tree_trunk_v2', () => new THREE.CylinderGeometry(0.22, 0.44, 2.7, 8)),
       trunkMat
     );
-    trunk.position.y = 1.2;
+    trunk.position.y = 1.35;
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     tree.add(trunk);
 
+    // Flared root buttresses for grounded Temple-Run-style forest realism
+    const rootFlare = new THREE.Mesh(
+      this.getGeo('tree_roots', () => new THREE.ConeGeometry(0.68, 0.65, 7)),
+      trunkMat
+    );
+    rootFlare.position.y = 0.32;
+    tree.add(rootFlare);
+
     if (isPine) {
       const tiers = [
-        { key: 'pine_t1', r: 1.65, h: 2.4, y: 2.7 },
-        { key: 'pine_t2', r: 1.28, h: 2.1, y: 4.0 },
-        { key: 'pine_t3', r: 0.85, h: 1.75, y: 5.15 },
+        { key: 'pine_t1_v2', r: 1.75, h: 2.5, y: 2.8 },
+        { key: 'pine_t2_v2', r: 1.35, h: 2.2, y: 4.15 },
+        { key: 'pine_t3_v2', r: 0.92, h: 1.85, y: 5.35 },
       ];
       for (const t of tiers) {
         const cone = new THREE.Mesh(
-          this.getGeo(t.key, () => new THREE.ConeGeometry(t.r, t.h, 8)),
+          this.getGeo(t.key, () => new THREE.ConeGeometry(t.r, t.h, 9)),
           leafMat
         );
         cone.position.y = t.y;
@@ -513,9 +572,10 @@ export class AssetFactory {
       }
     } else {
       const crowns: [string, number, number, number, number][] = [
-        ['leaf_c1', 0, 3.3, 0, 1.45],
-        ['leaf_c2', -0.85, 2.85, 0.35, 0.95],
-        ['leaf_c3', 0.85, 2.95, -0.25, 1.05],
+        ['leaf_c1_v2', 0, 3.5, 0, 1.5],
+        ['leaf_c2_v2', -0.9, 3.0, 0.35, 1.02],
+        ['leaf_c3_v2', 0.9, 3.05, -0.28, 1.08],
+        ['leaf_c4_v2', 0.15, 4.35, 0.15, 0.92],
       ];
       for (const [key, x, y, z, r] of crowns) {
         const puff = new THREE.Mesh(
@@ -530,6 +590,102 @@ export class AssetFactory {
 
     tree.scale.setScalar(scale);
     return tree;
+  }
+
+  static createForestFern(color = 0x4ca344, scale = 1): THREE.Group {
+    const g = new THREE.Group();
+    const mat = this.getStdMat(`fern_${color}`, { color, roughness: 0.8 });
+    const frondGeo = this.getGeo('fern_frond', () => new THREE.ConeGeometry(0.18, 0.95, 5));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const frond = new THREE.Mesh(frondGeo, mat);
+      frond.position.set(Math.cos(a) * 0.28, 0.24, Math.sin(a) * 0.28);
+      frond.rotation.z = -Math.cos(a) * 0.95;
+      frond.rotation.x = Math.sin(a) * 0.95;
+      g.add(frond);
+    }
+    g.scale.setScalar(scale);
+    return g;
+  }
+
+  static createWoodArchway(): THREE.Group {
+    const g = new THREE.Group();
+    const barkMat = this.getStdMat('env_trunk_v2', { color: 0x613d24, roughness: 0.94 });
+    const mossMat = this.getStdMat('obs_moss', { color: 0x6aad4b, roughness: 0.9 });
+    const glowMat = this.getStdMat('env_lantern_glow', { color: 0xffe48f, emissive: 0xffb32b, emissiveIntensity: 1.1 });
+
+    for (const s of [-1, 1]) {
+      const pillar = new THREE.Mesh(
+        this.getGeo('arch_pillar', () => new THREE.CylinderGeometry(0.28, 0.38, 4.6, 8)),
+        barkMat
+      );
+      pillar.position.set(s * 5.2, 2.3, 0);
+      pillar.castShadow = true;
+      g.add(pillar);
+
+      const lantern = new THREE.Mesh(
+        this.getGeo('lantern_bulb', () => new THREE.BoxGeometry(0.24, 0.3, 0.24)),
+        glowMat
+      );
+      lantern.position.set(s * 4.7, 3.2, 0.22);
+      g.add(lantern);
+    }
+
+    const beam = new THREE.Mesh(
+      this.getGeo('arch_beam', () => new THREE.CylinderGeometry(0.26, 0.28, 11.4, 8)),
+      barkMat
+    );
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(0, 4.45, 0);
+    beam.castShadow = true;
+    g.add(beam);
+
+    const vine = new THREE.Mesh(
+      this.getGeo('arch_vine', () => new THREE.BoxGeometry(6.5, 0.25, 0.4)),
+      mossMat
+    );
+    vine.position.set(0, 4.35, 0.15);
+    g.add(vine);
+    return g;
+  }
+
+  static createCampReturnGate(): THREE.Group {
+    const g = new THREE.Group();
+    const wood = this.getStdMat('camp_wood', { color: 0x9c673b, roughness: 0.85 });
+    const gold = this.getStdMat('camp_gold', { color: 0xf2bf41, roughness: 0.35, metalness: 0.45 });
+    const portalMat = new THREE.MeshBasicMaterial({
+      color: 0x6ef29e,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    });
+
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 3.8, 8), wood);
+      post.position.set(s * 4.35, 1.9, 0);
+      post.castShadow = true;
+      g.add(post);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), gold);
+      orb.position.set(s * 4.35, 3.95, 0);
+      g.add(orb);
+    }
+    const header = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.55, 0.42), wood);
+    header.position.set(0, 3.65, 0);
+    header.castShadow = true;
+    g.add(header);
+
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 0.72, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x3d7d44, emissive: 0x1a4720, roughness: 0.5 })
+    );
+    banner.position.set(0, 3.65, 0.2);
+    g.add(banner);
+
+    const shimmer = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 3.3), portalMat);
+    shimmer.position.set(0, 1.65, 0);
+    g.add(shimmer);
+
+    return g;
   }
 
   static createLanternPost(): THREE.Group {

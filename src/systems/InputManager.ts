@@ -36,6 +36,7 @@ export class InputManager {
     target.addEventListener('touchstart', this.boundTouchStart as EventListener, { passive: true });
     target.addEventListener('touchmove', this.boundTouchMove as EventListener, { passive: false });
     target.addEventListener('touchend', this.boundTouchEnd as EventListener, { passive: true });
+    target.addEventListener('touchcancel', this.boundTouchEnd as EventListener, { passive: true });
   }
 
   detach(target: HTMLElement | Window = window): void {
@@ -45,6 +46,7 @@ export class InputManager {
     target.removeEventListener('touchstart', this.boundTouchStart as EventListener);
     target.removeEventListener('touchmove', this.boundTouchMove as EventListener);
     target.removeEventListener('touchend', this.boundTouchEnd as EventListener);
+    target.removeEventListener('touchcancel', this.boundTouchEnd as EventListener);
   }
 
   setEnabled(enabled: boolean): void {

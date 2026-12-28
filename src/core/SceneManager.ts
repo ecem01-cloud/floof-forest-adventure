@@ -53,8 +53,11 @@ export class SceneManager {
   private targetCamPos = new THREE.Vector3(0, 4.9, 8.2);
   private targetCamLook = new THREE.Vector3(0, 1.5, -5.0);
   private currentCamLook = new THREE.Vector3(0, 1.5, -5.0);
+  private targetCamRoll = 0;
+  private currentCamRoll = 0;
   private shakeIntensity = 0;
   private currentEnv: EnvironmentId = 'whispering_woods';
+  private sunDisc: THREE.Mesh;
 
   private boundResize = () => this.handleResize();
 
@@ -70,7 +73,7 @@ export class SceneManager {
       58,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      195
+      210
     );
     this.camera.position.copy(this.targetCamPos);
     this.camera.lookAt(this.targetCamLook);
@@ -85,16 +88,16 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Sky Gradient Dome
+    // Sky Gradient Dome with warm horizon glow
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: {
         topColor: { value: new THREE.Color(env.skyTop) },
         bottomColor: { value: new THREE.Color(env.skyBottom) },
         offset: { value: 18 },
-        exponent: { value: 0.62 },
+        exponent: { value: 0.58 },
       },
       vertexShader: `
         varying vec3 vWorldPosition;
@@ -118,29 +121,38 @@ export class SceneManager {
       side: THREE.BackSide,
       depthWrite: false,
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(160, 24, 16), this.skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(175, 24, 16), this.skyMat);
     this.scene.add(this.skyDome);
 
-    // Three-point cozy daylight rig
+    // Glowing Sun/Moon Disc in distant sky
+    this.sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(11, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.85, fog: false, depthWrite: false })
+    );
+    this.sunDisc.position.set(28, 36, -125);
+    this.scene.add(this.sunDisc);
+
+    // Three-point natural daylight rig
     this.ambientLight = new THREE.HemisphereLight(env.skyTop, env.groundColor, env.ambientIntensity);
     this.scene.add(this.ambientLight);
 
     this.sunLight = new THREE.DirectionalLight(env.sunColor, env.sunIntensity);
-    this.sunLight.position.set(16, 26, 14);
+    this.sunLight.position.set(18, 28, 12);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 90;
-    const d = 24;
+    this.sunLight.shadow.camera.far = 95;
+    const d = 26;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xbbe8ff, 0.45);
-    this.fillLight.position.set(-14, 10, -16);
+    this.fillLight = new THREE.DirectionalLight(0xbbe8ff, 0.5);
+    this.fillLight.position.set(-16, 12, -18);
     this.scene.add(this.fillLight);
 
     // Floating pollen / fireflies
@@ -218,6 +230,7 @@ export class SceneManager {
     this.ambientLight.intensity = env.ambientIntensity;
     this.sunLight.color.setHex(env.sunColor);
     this.sunLight.intensity = env.sunIntensity;
+    (this.sunDisc.material as THREE.MeshBasicMaterial).color.setHex(env.sunColor);
     (this.ambientMotes.material as THREE.PointsMaterial).color.setHex(env.accentParticleColor);
   }
 
@@ -225,12 +238,14 @@ export class SceneManager {
     return this.currentEnv;
   }
 
-  setCameraTarget(pos: THREE.Vector3, lookAt: THREE.Vector3, instant = false): void {
+  setCameraTarget(pos: THREE.Vector3, lookAt: THREE.Vector3, instant = false, roll = 0): void {
     this.targetCamPos.copy(pos);
     this.targetCamLook.copy(lookAt);
+    this.targetCamRoll = roll;
     if (instant) {
       this.camera.position.copy(pos);
       this.currentCamLook.copy(lookAt);
+      this.currentCamRoll = roll;
       this.camera.lookAt(this.currentCamLook);
     }
   }
@@ -285,6 +300,7 @@ export class SceneManager {
     const smooth = Math.min(1, dt * 7.5);
     this.camera.position.lerp(this.targetCamPos, smooth);
     this.currentCamLook.lerp(this.targetCamLook, smooth);
+    this.currentCamRoll = THREE.MathUtils.lerp(this.currentCamRoll, this.targetCamRoll, smooth);
 
     if (this.shakeIntensity > 0.005) {
       const sx = (Math.random() - 0.5) * this.shakeIntensity;
@@ -295,9 +311,16 @@ export class SceneManager {
     }
 
     this.camera.lookAt(this.currentCamLook);
+    this.camera.rotation.z += this.currentCamRoll;
 
-    // Keep sky dome centered on camera
+    // Keep sky dome & sun centered relative to camera
     this.skyDome.position.copy(this.camera.position);
+    this.sunDisc.position.set(
+      this.camera.position.x + 28,
+      this.camera.position.y + 34,
+      this.camera.position.z - 132
+    );
+    this.sunDisc.lookAt(this.camera.position);
 
     // Animate ambient fireflies / pollen
     this.moteTime += dt;

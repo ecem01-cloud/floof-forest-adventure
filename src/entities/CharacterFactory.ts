@@ -206,6 +206,12 @@ export function createCharacterRig(characterId: CharacterId, includeBackpack = t
   tummy.position.set(0, 0.68, -0.22 * torsoScale);
   bodyPivot.add(tummy);
 
+  // Fluffy neck ruff / fur collar under scarf
+  const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.41 * torsoScale, 14, 10), characterId === 'floof' ? furMat : bellyMat);
+  ruff.scale.set(1.06, 0.45, 0.92);
+  ruff.position.set(0, 1.03, -0.04);
+  bodyPivot.add(ruff);
+
   // Explorer scarf / collar
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33 * torsoScale, 0.085, 10, 20), scarfMat);
   scarf.rotation.x = Math.PI / 2;
@@ -357,13 +363,14 @@ export function createCharacterRig(characterId: CharacterId, includeBackpack = t
   bodyPivot.add(tailPivot);
 
   if (characterId === 'floof') {
-    const segCount = 6;
-    const bandColors = [0xd45b28, 0x3b2316, 0xd45b28, 0x3b2316, 0xd45b28, 0x3b2316];
+    const segCount = 7;
+    const bandColors = [0xd45b28, 0x3b2316, 0xd45b28, 0x3b2316, 0xd45b28, 0x3b2316, 0x2a1810];
     for (let i = 0; i < segCount; i++) {
-      const r = 0.22 - Math.abs(i - 2.3) * 0.025;
-      const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.12, r), 12, 10), makeMat(bandColors[i], 0.85));
-      seg.position.set(0, i * 0.055 + 0.04, 0.14 + i * 0.175);
-      seg.scale.set(1.05, 0.96, 1.12);
+      const t = i / (segCount - 1);
+      const r = 0.21 + Math.sin(t * Math.PI) * 0.065 - t * 0.04;
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.11, r), 12, 10), makeMat(bandColors[i], 0.85));
+      seg.position.set(0, i * 0.048 + 0.04, 0.14 + i * 0.165);
+      seg.scale.set(1.08, 0.96, 1.15);
       seg.castShadow = true;
       tailPivot.add(seg);
     }

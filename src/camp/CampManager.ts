@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import { gameEvents } from '../core/EventBus';
 import {
+  ALL_RESOURCES,
   ANIMAL_CONFIGS,
   BACKPACK_LEVELS,
   BUILDING_CONFIGS,
   CHARACTER_CONFIGS,
   ENVIRONMENT_CONFIGS,
+  RESOURCE_META,
   type AnimalId,
   type BuildingId,
   type CharacterId,
   type EnvironmentId,
+  type ResourceInventory,
+  type ResourceKind,
   type SaveData,
 } from '../core/types';
 import { AssetFactory } from '../entities/AssetFactory';
@@ -23,10 +27,23 @@ export interface UpgradeResult {
   reason?: string;
 }
 
+interface FlyingOrb {
+  mesh: THREE.Mesh;
+  start: THREE.Vector3;
+  end: THREE.Vector3;
+  targetAnimal: AnimalId;
+  delay: number;
+  elapsed: number;
+  duration: number;
+  color: number;
+  landed: boolean;
+}
+
 /**
  * Manages the interactive 3D Forest Camp scene and progression economy:
  * buildings, animal NPCs, campfire hub, backpack upgrades,
- * playable character unlocks, and environment biome unlocks.
+ * playable character unlocks, environment biome unlocks,
+ * and the 3D resource-distribution celebration sequence.
  */
 export class CampManager {
   private static instance: CampManager | null = null;
@@ -40,11 +57,18 @@ export class CampManager {
 
   public readonly group = new THREE.Group();
   private buildingSlots = new Map<BuildingId, THREE.Group>();
-  private npcRigs: { id: AnimalId | 'floof'; rig: CharacterRig; basePhase: number }[] = [];
+  private npcRigs: { id: AnimalId | 'floof'; rig: CharacterRig; basePhase: number; jumpTimer: number }[] = [];
   private fireFlames: THREE.Mesh[] = [];
   private fireLight: THREE.PointLight | null = null;
   private initialized = false;
   private animTime = 0;
+
+  private flyingOrbs: FlyingOrb[] = [];
+  private distributing = false;
+  private pendingAutoDeliver = false;
+  private distGoldTotal = 0;
+  private distCpTotal = 0;
+  private distOrdersDone = 0;
 
   // Progression economy state
   private gold = 60;
@@ -228,7 +252,7 @@ export class CampManager {
       rig.root.lookAt(0, 0, 0);
       rig.root.rotateY(Math.PI);
       this.group.add(rig.root);
-      this.npcRigs.push({ id, rig, basePhase: idx * 1.4 });
+      this.npcRigs.push({ id, rig, basePhase: idx * 1.4, jumpTimer: 0 });
     });
 
     this.rebuildFloofAvatar();
@@ -246,7 +270,7 @@ export class CampManager {
     // Face toward camera slightly angled toward the fire
     heroRig.root.rotation.y = Math.PI + 0.2;
     this.group.add(heroRig.root);
-    this.npcRigs.push({ id: 'floof', rig: heroRig, basePhase: 0.4 });
+    this.npcRigs.push({ id: 'floof', rig: heroRig, basePhase: 0.4, jumpTimer: 0 });
   }
 
   setVisible(visible: boolean): void {
@@ -254,6 +278,140 @@ export class CampManager {
     if (visible) {
       this.emitState();
     }
+  }
+
+  isDistributing(): boolean {
+    return this.distributing;
+  }
+
+  private mapResourceToAnimal(kind: ResourceKind): AnimalId {
+    if (kind === 'berry' || kind === 'carrot') return 'bunny';
+    if (kind === 'acorn') return 'nutty';
+    if (kind === 'mushroom' || kind === 'flower') return 'prickle';
+    if (kind === 'honey' || kind === 'fruit') return 'honey_bear';
+    // Crystals go to the animal with highest building level or Honey
+    return 'honey_bear';
+  }
+
+  playDistributionSequence(banked: ResourceInventory): void {
+    this.clearFlyingOrbs();
+    const total = ALL_RESOURCES.reduce((s, k) => s + (banked[k] ?? 0), 0);
+    if (total <= 0) return;
+
+    this.distributing = true;
+    this.pendingAutoDeliver = true;
+    this.distGoldTotal = 0;
+    this.distCpTotal = 0;
+    this.distOrdersDone = 0;
+    gameEvents.emit('camp:distributionStarted', { totalItems: total });
+
+    const startOrigin = new THREE.Vector3(0, 1.35, 2.35);
+    let orbIdx = 0;
+
+    for (const kind of ALL_RESOURCES) {
+      const qty = banked[kind] ?? 0;
+      if (qty <= 0) continue;
+      const targetAnimal = this.mapResourceToAnimal(kind);
+      const targetPos = new THREE.Vector3(...ANIMAL_CONFIGS[targetAnimal].campPosition);
+      targetPos.y = 1.15;
+
+      // Spawn up to 4 visual orbs per resource type so large backpacks look lush without lag
+      const visualCount = Math.min(4, Math.max(1, Math.ceil(qty / 3)));
+      const colorNum = parseInt(RESOURCE_META[kind].color.replace('#', ''), 16);
+
+      for (let i = 0; i < visualCount; i++) {
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 10, 8),
+          new THREE.MeshStandardMaterial({
+            color: colorNum,
+            emissive: colorNum,
+            emissiveIntensity: 0.45,
+            roughness: 0.28,
+          })
+        );
+        mesh.position.copy(startOrigin);
+        mesh.visible = false;
+        this.group.add(mesh);
+
+        this.flyingOrbs.push({
+          mesh,
+          start: startOrigin.clone(),
+          end: targetPos.clone(),
+          targetAnimal,
+          delay: orbIdx * 0.11,
+          elapsed: 0,
+          duration: 0.72,
+          color: colorNum,
+          landed: false,
+        });
+        orbIdx++;
+      }
+    }
+
+    if (this.flyingOrbs.length === 0) {
+      this.finishDistributionSequence();
+    }
+  }
+
+  skipDistributionSequence(): void {
+    if (!this.distributing) return;
+    this.clearFlyingOrbs();
+    this.finishDistributionSequence();
+  }
+
+  private clearFlyingOrbs(): void {
+    for (const o of this.flyingOrbs) {
+      this.group.remove(o.mesh);
+      o.mesh.geometry.dispose();
+      (o.mesh.material as THREE.Material).dispose();
+    }
+    this.flyingOrbs = [];
+  }
+
+  private finishDistributionSequence(): void {
+    if (!this.distributing) return;
+    this.distributing = false;
+
+    if (this.pendingAutoDeliver) {
+      this.pendingAutoDeliver = false;
+      const deliveries = AnimalDeliverySystem.getInstance();
+      const backpack = BackpackSystem.getInstance();
+      (['bunny', 'nutty', 'prickle', 'honey_bear'] as AnimalId[]).forEach((aid) => {
+        // Auto-fulfill ready orders for each animal!
+        while (deliveries.canFulfill(aid, backpack)) {
+          const bLevel = this.buildingLevels[ANIMAL_CONFIGS[aid].buildingId];
+          const res = deliveries.completeDelivery(aid, backpack, bLevel);
+          if (!res.success) break;
+          this.gold += res.goldEarned;
+          this.campPoints += res.campPointsEarned;
+          this.totalDeliveries += 1;
+          this.distGoldTotal += res.goldEarned;
+          this.distCpTotal += res.campPointsEarned;
+          this.distOrdersDone += 1;
+        }
+      });
+
+      if (this.distOrdersDone > 0) {
+        AudioManager.getInstance().playDelivery();
+        gameEvents.emit('toast', {
+          message: `🎁 ${this.distOrdersDone} teslimat tamamlandı! +${this.distGoldTotal}g, +${this.distCpTotal} CP`,
+          tone: 'success',
+        });
+      } else {
+        gameEvents.emit('toast', {
+          message: '🧺 Eşyalar kamp deposuna yerleştirildi!',
+          tone: 'info',
+        });
+      }
+      this.emitState();
+      this.onSave?.();
+    }
+
+    gameEvents.emit('camp:distributionFinished', {
+      deliveriesCompleted: this.distOrdersDone,
+      goldEarned: this.distGoldTotal,
+      cpEarned: this.distCpTotal,
+    });
   }
 
   update(dt: number): void {
@@ -272,14 +430,52 @@ export class CampManager {
       this.fireLight.intensity = 2.8 + Math.sin(t * 11) * 0.45;
     }
 
-    // Lively idle animations for Floof and all 4 animal friends
+    // Lively idle + celebration jump animations for Floof and all 4 animal friends
     for (const n of this.npcRigs) {
       const p = n.basePhase;
-      n.rig.bodyPivot.position.y = Math.abs(Math.sin(t * 2.6 + p)) * 0.08;
+      let jumpOffset = 0;
+      if (n.jumpTimer > 0) {
+        n.jumpTimer = Math.max(0, n.jumpTimer - dt);
+        const jt = n.jumpTimer / 0.45;
+        jumpOffset = Math.sin(jt * Math.PI) * 0.65;
+      }
+      n.rig.bodyPivot.position.y = Math.abs(Math.sin(t * 2.6 + p)) * 0.08 + jumpOffset;
       n.rig.headPivot.rotation.y = Math.sin(t * 1.1 + p) * 0.22;
       n.rig.tailPivot.rotation.y = Math.sin(t * 3.1 + p) * 0.45;
       n.rig.leftArm.rotation.x = Math.sin(t * 2.0 + p) * 0.12;
       n.rig.rightArm.rotation.x = -Math.sin(t * 2.0 + p) * 0.18 - 0.1;
+    }
+
+    // Update flying resource orbs during camp distribution animation
+    if (this.distributing) {
+      let allLanded = true;
+      for (const orb of this.flyingOrbs) {
+        if (orb.landed) continue;
+        allLanded = false;
+        if (orb.delay > 0) {
+          orb.delay -= dt;
+          continue;
+        }
+        orb.mesh.visible = true;
+        orb.elapsed += dt;
+        const u = Math.min(1, orb.elapsed / orb.duration);
+        orb.mesh.position.lerpVectors(orb.start, orb.end, u);
+        orb.mesh.position.y += Math.sin(u * Math.PI) * 2.4;
+        orb.mesh.rotation.y += dt * 6;
+
+        if (u >= 1) {
+          orb.landed = true;
+          orb.mesh.visible = false;
+          this.onBurst?.(orb.end, orb.color, 8);
+          AudioManager.getInstance().playCollect(2, false);
+          const npc = this.npcRigs.find((r) => r.id === orb.targetAnimal);
+          if (npc) npc.jumpTimer = 0.45;
+        }
+      }
+      if (allLanded) {
+        this.clearFlyingOrbs();
+        this.finishDistributionSequence();
+      }
     }
   }
 
