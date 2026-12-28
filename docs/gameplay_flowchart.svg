@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="860" viewBox="0 0 1280 860" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L8,3 z" fill="#47301e"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#2c1d11" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="860" fill="#fbf8f1"/>
+  <rect x="0" y="0" width="1280" height="58" fill="#3d7d44"/>
+  <text x="640" y="37" text-anchor="middle" fill="#fffaf0" font-size="21" font-weight="700">FLOOF: Forest Adventure — End-to-End Gameplay Loop Flowchart</text>
+
+  <!-- Start / Main Menu -->
+  <g filter="url(#sh)">
+    <rect x="515" y="80" width="250" height="54" rx="27" fill="#53a655" stroke="#2c5e31" stroke-width="2.2"/>
+    <text x="640" y="103" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Launch &amp; Main Menu</text>
+    <text x="640" y="121" text-anchor="middle" fill="#eefbe9" font-size="11">Load SaveSystem JSON (v1)</text>
+  </g>
+
+  <!-- Play / Camp branch -->
+  <g filter="url(#sh)">
+    <rect x="515" y="164" width="250" height="54" rx="8" fill="#fff" stroke="#3d7d44" stroke-width="2"/>
+    <text x="640" y="187" text-anchor="middle" font-size="13.5" font-weight="700" fill="#2c1d11">Start Run (PLAYING)</text>
+    <text x="640" y="205" text-anchor="middle" font-size="11" fill="#555">HP=3 • Reset Backpack • Seed Track</text>
+  </g>
+
+  <!-- Core Tick Loop Box -->
+  <rect x="195" y="246" width="890" height="296" rx="14" fill="#f3ede0" stroke="#c9b089" stroke-width="2" stroke-dasharray="7,5"/>
+  <text x="215" y="269" font-size="12" font-weight="700" fill="#6e472b">REAL-TIME RUN LOOP (requestAnimationFrame, clamped dt ≤ 0.05s)</text>
+
+  <!-- Update Physics & Spawning -->
+  <g filter="url(#sh)">
+    <rect x="225" y="286" width="250" height="62" rx="8" fill="#fff" stroke="#47301e" stroke-width="1.8"/>
+    <text x="350" y="309" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2c1d11">Update World &amp; Speed</text>
+    <text x="350" y="326" text-anchor="middle" font-size="10.8" fill="#555">v(d) = 13.5 + 16.5√(d/850)</text>
+    <text x="350" y="340" text-anchor="middle" font-size="10.5" fill="#555">Recycle 9 Segments • Spawn Waves</text>
+  </g>
+
+  <!-- Player Input -->
+  <g filter="url(#sh)">
+    <rect x="515" y="286" width="250" height="62" rx="8" fill="#fff" stroke="#d45b28" stroke-width="1.8"/>
+    <text x="640" y="309" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2c1d11">Process Input &amp; Player FSM</text>
+    <text x="640" y="326" text-anchor="middle" font-size="10.8" fill="#555">Left/Right Lane • Jump • Slide</text>
+    <text x="640" y="340" text-anchor="middle" font-size="10.5" fill="#555">Keyboard or Mobile Touch Swipe</text>
+  </g>
+
+  <!-- Collectible Check -->
+  <g filter="url(#sh)">
+    <rect x="805" y="286" width="255" height="62" rx="8" fill="#e5f5e5" stroke="#3d7d44" stroke-width="1.8"/>
+    <text x="932" y="309" text-anchor="middle" font-size="12.5" font-weight="700" fill="#255c26">Collectible Overlap?</text>
+    <text x="932" y="326" text-anchor="middle" font-size="10.8" fill="#333">If total &lt; capacity (30/50/75/110):</text>
+    <text x="932" y="340" text-anchor="middle" font-size="10.5" fill="#333">Add item • Update 3D Pack &amp; HUD</text>
+  </g>
+
+  <!-- Obstacle Collision Diamond -->
+  <g filter="url(#sh)">
+    <polygon points="640,378 785,420 640,462 495,420" fill="#fff7e2" stroke="#c97a12" stroke-width="2.2"/>
+    <text x="640" y="416" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5c3807">Obstacle Hit?</text>
+    <text x="640" y="432" text-anchor="middle" font-size="10.3" fill="#7c5316">!hitProcessed &amp;&amp; AABB</text>
+  </g>
+
+  <!-- LIGHT -->
+  <g filter="url(#sh)">
+    <rect x="225" y="476" width="185" height="50" rx="7" fill="#fff3d6" stroke="#d99126" stroke-width="1.8"/>
+    <text x="317" y="497" text-anchor="middle" font-size="12" font-weight="700" fill="#7c4c07">LIGHT Obstacle</text>
+    <text x="317" y="514" text-anchor="middle" font-size="10.6" fill="#444">0 HP • Lose 3–5 items</text>
+  </g>
+  <!-- MEDIUM -->
+  <g filter="url(#sh)">
+    <rect x="547" y="476" width="186" height="50" rx="7" fill="#fde5dc" stroke="#d9534f" stroke-width="1.8"/>
+    <text x="640" y="497" text-anchor="middle" font-size="12" font-weight="700" fill="#7c201d">MEDIUM Obstacle</text>
+    <text x="640" y="514" text-anchor="middle" font-size="10.6" fill="#444">-1 HP • Lose 10–15 items</text>
+  </g>
+  <!-- HEAVY -->
+  <g filter="url(#sh)">
+    <rect x="870" y="476" width="190" height="50" rx="7" fill="#fad4da" stroke="#b52338" stroke-width="1.8"/>
+    <text x="965" y="497" text-anchor="middle" font-size="12" font-weight="700" fill="#6b1020">HEAVY Obstacle</text>
+    <text x="965" y="514" text-anchor="middle" font-size="10.6" fill="#444">-2 HP • Lose 30% pack</text>
+  </g>
+
+  <!-- Pause Box on left -->
+  <g filter="url(#sh)">
+    <rect x="46" y="348" width="122" height="62" rx="8" fill="#e6ecf2" stroke="#5b6e82" stroke-width="1.8"/>
+    <text x="107" y="373" text-anchor="middle" font-size="12" font-weight="700" fill="#2c3e50">PAUSED</text>
+    <text x="107" y="391" text-anchor="middle" font-size="10.2" fill="#444">Resume / Restart</text>
+    <text x="107" y="404" text-anchor="middle" font-size="10.2" fill="#444">Bank &amp; Camp</text>
+  </g>
+
+  <!-- Health Check Diamond -->
+  <g filter="url(#sh)">
+    <polygon points="640,564 768,598 640,632 512,598" fill="#fde8e8" stroke="#c93844" stroke-width="2"/>
+    <text x="640" y="602" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c1d24">HP == 0?</text>
+  </g>
+
+  <!-- Results Screen -->
+  <g filter="url(#sh)">
+    <rect x="495" y="662" width="290" height="58" rx="8" fill="#fff" stroke="#c97a12" stroke-width="2.2"/>
+    <text x="640" y="685" text-anchor="middle" font-size="13.5" font-weight="700" fill="#2c1d11">Run Results (RESULTS)</text>
+    <text x="640" y="704" text-anchor="middle" font-size="10.8" fill="#555">Bank remaining items • Award Gold • Save</text>
+  </g>
+
+  <!-- Forest Camp -->
+  <g filter="url(#sh)">
+    <rect x="275" y="756" width="730" height="68" rx="12" fill="#fdf0d5" stroke="#c97a12" stroke-width="2.4"/>
+    <text x="640" y="782" text-anchor="middle" font-size="14.5" font-weight="700" fill="#472d1c">Forest Camp Hub (CAMP) — Interactive 3D Clearing</text>
+    <text x="640" y="803" text-anchor="middle" font-size="11.2" fill="#5c3d1e">Deliver to Bunny, Nutty, Prickle, Honey → Earn Gold &amp; CP → Upgrade Backpack / Buildings / Animals / Worlds → Auto-Save</text>
+  </g>
+
+  <!-- Connectors -->
+  <line x1="640" y1="134" x2="640" y2="160" stroke="#47301e" stroke-width="2" marker-end="url(#arr)"/>
+  <!-- Menu direct to Camp -->
+  <path d="M 765 107 L 1180 107 L 1180 790 L 1009 790" fill="none" stroke="#c97a12" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1165" y="100" text-anchor="end" font-size="11" font-weight="700" fill="#8f5407">Visit Camp</text>
+  <!-- Start Run into Loop -->
+  <line x1="640" y1="218" x2="640" y2="282" stroke="#47301e" stroke-width="2" marker-end="url(#arr)"/>
+  <!-- Inside loop -->
+  <line x1="475" y1="317" x2="511" y2="317" stroke="#47301e" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="765" y1="317" x2="801" y2="317" stroke="#47301e" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="640" y1="348" x2="640" y2="374" stroke="#47301e" stroke-width="1.8" marker-end="url(#arr)"/>
+  <!-- Obstacle branches -->
+  <path d="M 495 420 L 317 420 L 317 472" fill="none" stroke="#d99126" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="640" y1="462" x2="640" y2="472" stroke="#d9534f" stroke-width="1.8" marker-end="url(#arr)"/>
+  <path d="M 785 420 L 965 420 L 965 472" fill="none" stroke="#b52338" stroke-width="1.8" marker-end="url(#arr)"/>
+  <!-- Branches to HP check -->
+  <path d="M 317 526 L 317 550 L 640 550 L 640 560" fill="none" stroke="#47301e" stroke-width="1.6" marker-end="url(#arr)"/>
+  <line x1="640" y1="526" x2="640" y2="560" stroke="#47301e" stroke-width="1.6" marker-end="url(#arr)"/>
+  <path d="M 965 526 L 965 550 L 640 550" fill="none" stroke="#47301e" stroke-width="1.6"/>
+  <!-- HP == 0 No -> loop back -->
+  <path d="M 512 598 L 180 598 L 180 317 L 221 317" fill="none" stroke="#3d7d44" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="355" y="590" text-anchor="middle" font-size="11" font-weight="700" fill="#2c5e31">No (Keep Running)</text>
+  <!-- HP == 0 Yes -> Results -->
+  <line x1="640" y1="632" x2="640" y2="658" stroke="#c93844" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="652" y="650" font-size="11" font-weight="700" fill="#a8202c">Yes</text>
+  <!-- Pause toggle -->
+  <line x1="168" y1="379" x2="195" y2="379" stroke="#5b6e82" stroke-width="1.8" stroke-dasharray="4,3"/>
+  <!-- Results -> Camp -->
+  <line x1="640" y1="720" x2="640" y2="752" stroke="#47301e" stroke-width="2" marker-end="url(#arr)"/>
+  <!-- Camp -> Start Run again (routed cleanly outside PAUSED box!) -->
+  <path d="M 275 790 L 22 790 L 22 191 L 511 191" fill="none" stroke="#53a655" stroke-width="2.2" marker-end="url(#arr)"/>
+  <text x="40" y="778" font-size="11" font-weight="700" fill="#2c5e31">Next Run</text>
+</svg>

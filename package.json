@@ -1,0 +1,22 @@
+{
+  "name": "floof-forest-adventure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FLOOF: Forest Adventure - 3D Endless Runner and Forest Camp Management Game",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "node -e \"import('esbuild').then(async e => { await e.build({ entryPoints: ['tests/core-systems.ts'], bundle: true, platform: 'node', format: 'esm', outfile: 'tests/.build/core-systems.mjs' }); })\" && node tests/.build/core-systems.mjs"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "errors": [],
+  "console_warnings_count": 0,
+  "e2e_results": [
+    {
+      "id": "E2E-01",
+      "name": "Main Menu loads with 3D WebGL scene",
+      "passed": true,
+      "detail": "state=MENU, drawCalls=354"
+    },
+    {
+      "id": "E2E-02",
+      "name": "Play button starts endless runner & advances distance",
+      "passed": true,
+      "detail": "distance=1m"
+    },
+    {
+      "id": "E2E-03",
+      "name": "Keyboard controls (Left/Right/Jump) update lane & FSM state",
+      "passed": true,
+      "detail": "left=0, right=2, jumpState=JUMPING"
+    },
+    {
+      "id": "E2E-04",
+      "name": "Slide input transitions PlayerState to SLIDING",
+      "passed": true,
+      "detail": "slideState=SLIDING"
+    },
+    {
+      "id": "E2E-05",
+      "name": "Pause menu freezes simulation cleanly",
+      "passed": true,
+      "detail": "state=PAUSED"
+    },
+    {
+      "id": "E2E-06",
+      "name": "Run Results screen banks items & displays summary",
+      "passed": true,
+      "detail": "dist=26m, collected=4"
+    },
+    {
+      "id": "E2E-07",
+      "name": "Forest Camp 3D scene & Animal Deliveries render cleanly",
+      "passed": true,
+      "detail": "drawCalls=279, tris=36266"
+    },
+    {
+      "id": "E2E-08",
+      "name": "All Forest Camp tabs render without errors",
+      "passed": true,
+      "detail": "Deliveries, Buildings, Backpack, Worlds checked"
+    },
+    {
+      "id": "E2E-09",
+      "name": "localStorage save data persisted after run",
+      "passed": true,
+      "detail": "totalRuns=1, gold=67"
+    }
+  ],
+  "menu_perf": {
+    "fps": 4.6,
+    "frameTimeMs": 216.65,
+    "drawCalls": 354,
+    "triangles": 19054,
+    "geometries": 99,
+    "textures": 4,
+    "activeObstacles": 0,
+    "pooledObstacles": 34,
+    "activeCollectibles": 0,
+    "pooledCollectibles": 60,
+    "poolReuseHits": 0,
+    "poolAllocations": 94,
+    "jsHeapMB": 15.05
+  },
+  "camp_perf": {
+    "fps": 3.9,
+    "frameTimeMs": 254.16,
+    "drawCalls": 279,
+    "triangles": 36266,
+    "geometries": 399,
+    "textures": 5,
+    "activeObstacles": 0,
+    "pooledObstacles": 34,
+    "activeCollectibles": 0,
+    "pooledCollectibles": 61,
+    "poolReuseHits": 25,
+    "poolAllocations": 95,
+    "jsHeapMB": 20.58
+  },
+  "gameplay_perf_samples": [
+    {
+      "fps": 4.2,
+      "frameTimeMs": 240.39,
+      "drawCalls": 440,
+      "triangles": 26316,
+      "geometries": 183,
+      "textures": 4,
+      "activeObstacles": 2,
+      "pooledObstacles": 32,
+      "activeCollectibles": 15,
+      "pooledCollectibles": 45,
+      "poolReuseHits": 17,
+      "poolAllocations": 94,
+      "jsHeapMB": 13.77
+    },
+    {
+      "fps": 4.2,
+      "frameTimeMs": 236.48,
+      "drawCalls": 524,
+      "triangles": 33782,
+      "geometries": 219,
+      "textures": 4,
+      "activeObstacles": 3,
+      "pooledObstacles": 31,
+      "activeCollectibles": 23,
+      "pooledCollectibles": 38,
+      "poolReuseHits": 25,
+      "poolAllocations": 95,
+      "jsHeapMB": 16.09
+    },
+    {
+      "fps": 4.2,
+      "frameTimeMs": 235.41,
+      "drawCalls": 523,
+      "triangles": 33446,
+      "geometries": 219,
+      "textures": 4,
+      "activeObstacles": 3,
+      "pooledObstacles": 31,
+      "activeCollectibles": 22,
+      "pooledCollectibles": 39,
+      "poolReuseHits": 25,
+      "poolAllocations": 95,
+      "jsHeapMB": 17.52
+    },
+    {
+      "fps": 4.3,
+      "frameTimeMs": 235.26,
+      "drawCalls": 517,
+      "triangles": 32842,
+      "geometries": 219,
+      "textures": 4,
+      "activeObstacles": 3,
+      "pooledObstacles": 31,
+      "activeCollectibles": 21,
+      "pooledCollectibles": 40,
+      "poolReuseHits": 25,
+      "poolAllocations": 95,
+      "jsHeapMB": 18.96
+    },
+    {
+      "fps": 4.3,
+      "frameTimeMs": 234.05,
+      "drawCalls": 506,
+      "triangles": 31886,
+      "geometries": 219,
+      "textures": 4,
+      "activeObstacles": 3,
+      "pooledObstacles": 31,
+      "activeCollectibles": 20,
+      "pooledCollectibles": 41,
+      "poolReuseHits": 25,
+      "poolAllocations": 95,
+      "jsHeapMB": 13.8
+    },
+    {
+      "fps": 4.3,
+      "frameTimeMs": 232.64,
+      "drawCalls": 495,
+      "triangles": 30918,
+      "geometries": 219,
+      "textures": 4,
+      "activeObstacles": 3,
+      "pooledObstacles": 31,
+      "activeCollectibles": 19,
+      "pooledCollectibles": 42,
+      "poolReuseHits": 25,
+      "poolAllocations": 95,
+      "jsHeapMB": 15.07
+    }
+  ],
+  "environment_note": "Headless Google Chrome using ANGLE SwiftShader software WebGL2 (CPU rasterizer, no hardware GPU)."
+}
