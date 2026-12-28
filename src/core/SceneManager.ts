@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   ENVIRONMENT_CONFIGS,
   type EnvironmentId,
@@ -57,7 +58,9 @@ export class SceneManager {
   private currentCamRoll = 0;
   private shakeIntensity = 0;
   private currentEnv: EnvironmentId = 'whispering_woods';
-  private sunDisc: THREE.Mesh;
+  private sunDisc: THREE.Sprite;
+  private skyClouds = new THREE.Group();
+  private mountainRing = new THREE.Group();
 
   private boundResize = () => this.handleResize();
 
@@ -73,7 +76,7 @@ export class SceneManager {
       58,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      210
+      240
     );
     this.camera.position.copy(this.targetCamPos);
     this.camera.lookAt(this.targetCamLook);
@@ -88,16 +91,23 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    // Sky Gradient Dome with warm horizon glow
+    // Image-Based Lighting (IBL) via PMREM + RoomEnvironment for rich PBR depth
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = envTex;
+    this.scene.environmentIntensity = 0.45;
+    pmrem.dispose();
+
+    // Sky Gradient Dome with warm atmospheric horizon
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: {
         topColor: { value: new THREE.Color(env.skyTop) },
         bottomColor: { value: new THREE.Color(env.skyBottom) },
-        offset: { value: 18 },
-        exponent: { value: 0.58 },
+        offset: { value: 20 },
+        exponent: { value: 0.55 },
       },
       vertexShader: `
         varying vec3 vWorldPosition;
@@ -121,16 +131,77 @@ export class SceneManager {
       side: THREE.BackSide,
       depthWrite: false,
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(175, 24, 16), this.skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 16), this.skyMat);
     this.scene.add(this.skyDome);
 
-    // Glowing Sun/Moon Disc in distant sky
-    this.sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(11, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0.85, fog: false, depthWrite: false })
+    // Soft radial-glow Sun Halo Sprite (replaces flat white circle)
+    const sunCanvas = document.createElement('canvas');
+    sunCanvas.width = 128;
+    sunCanvas.height = 128;
+    const sctx = sunCanvas.getContext('2d')!;
+    const sgrad = sctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    sgrad.addColorStop(0, 'rgba(255,252,232,1)');
+    sgrad.addColorStop(0.22, 'rgba(255,240,185,0.92)');
+    sgrad.addColorStop(0.55, 'rgba(255,220,140,0.32)');
+    sgrad.addColorStop(1, 'rgba(255,210,120,0)');
+    sctx.fillStyle = sgrad;
+    sctx.fillRect(0, 0, 128, 128);
+    const sunTex = new THREE.CanvasTexture(sunCanvas);
+    this.sunDisc = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: sunTex,
+        color: 0xfff5d6,
+        transparent: true,
+        opacity: 0.95,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
-    this.sunDisc.position.set(28, 36, -125);
+    this.sunDisc.scale.set(42, 42, 1);
+    this.sunDisc.position.set(28, 36, -145);
     this.scene.add(this.sunDisc);
+
+    // Soft stylized sky clouds
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.86,
+      fog: false,
+    });
+    for (let i = 0; i < 14; i++) {
+      const cluster = new THREE.Group();
+      const angle = (i / 14) * Math.PI * 2;
+      const rad = 85 + (i % 3) * 22;
+      cluster.position.set(Math.cos(angle) * rad, 28 + (i % 4) * 5.5, Math.sin(angle) * rad - 30);
+      for (let p = 0; p < 4; p++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(3.2 + (p % 2) * 1.4, 10, 8), cloudMat);
+        puff.position.set((p - 1.5) * 3.0, Math.sin(p) * 1.0, (p % 2) * 1.5);
+        puff.scale.set(1.35, 0.72, 0.95);
+        cluster.add(puff);
+      }
+      this.skyClouds.add(cluster);
+    }
+    this.scene.add(this.skyClouds);
+
+    // Distant layered mountain / forest ridge silhouettes around the horizon
+    const mtnMat = new THREE.MeshStandardMaterial({
+      color: 0x4b7d5b,
+      roughness: 1.0,
+      flatShading: true,
+    });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const dist = 128 + (i % 2) * 18;
+      const h = 24 + (i % 4) * 10;
+      const mtn = new THREE.Mesh(new THREE.ConeGeometry(26 + (i % 3) * 8, h, 7), mtnMat);
+      mtn.position.set(Math.cos(a) * dist, h * 0.42 - 4, Math.sin(a) * dist);
+      mtn.rotation.y = i * 0.7;
+      this.mountainRing.add(mtn);
+    }
+    this.scene.add(this.mountainRing);
 
     // Three-point natural daylight rig
     this.ambientLight = new THREE.HemisphereLight(env.skyTop, env.groundColor, env.ambientIntensity);
@@ -151,7 +222,7 @@ export class SceneManager {
     this.sunLight.shadow.normalBias = 0.025;
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xbbe8ff, 0.5);
+    this.fillLight = new THREE.DirectionalLight(0xbbe8ff, 0.52);
     this.fillLight.position.set(-16, 12, -18);
     this.scene.add(this.fillLight);
 
@@ -230,7 +301,7 @@ export class SceneManager {
     this.ambientLight.intensity = env.ambientIntensity;
     this.sunLight.color.setHex(env.sunColor);
     this.sunLight.intensity = env.sunIntensity;
-    (this.sunDisc.material as THREE.MeshBasicMaterial).color.setHex(env.sunColor);
+    (this.sunDisc.material as THREE.SpriteMaterial).color.setHex(env.sunColor);
     (this.ambientMotes.material as THREE.PointsMaterial).color.setHex(env.accentParticleColor);
   }
 
@@ -313,14 +384,16 @@ export class SceneManager {
     this.camera.lookAt(this.currentCamLook);
     this.camera.rotation.z += this.currentCamRoll;
 
-    // Keep sky dome & sun centered relative to camera
+    // Keep sky dome, clouds, mountains & sun centered relative to camera
     this.skyDome.position.copy(this.camera.position);
+    this.mountainRing.position.set(this.camera.position.x, 0, this.camera.position.z);
+    this.skyClouds.position.set(this.camera.position.x, 0, this.camera.position.z);
+    this.skyClouds.rotation.y += dt * 0.008;
     this.sunDisc.position.set(
-      this.camera.position.x + 28,
-      this.camera.position.y + 34,
-      this.camera.position.z - 132
+      this.camera.position.x + 32,
+      this.camera.position.y + 38,
+      this.camera.position.z - 145
     );
-    this.sunDisc.lookAt(this.camera.position);
 
     // Animate ambient fireflies / pollen
     this.moteTime += dt;

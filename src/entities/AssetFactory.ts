@@ -526,16 +526,21 @@ export class AssetFactory {
     const tree = new THREE.Group();
     const barkBump = this.getNoiseBumpTexture('bark', 55);
     const trunkMat = this.getStdMat('env_trunk_v2', {
-      color: 0x613d24,
-      roughness: 0.94,
+      color: 0x593720,
+      roughness: 0.92,
       bumpMap: barkBump,
-      bumpScale: 0.08,
+      bumpScale: 0.09,
     });
     const leafMat = this.getStdMat(`env_leaf_v2_${foliageColor}`, {
       color: foliageColor,
-      roughness: 0.84,
+      roughness: 0.78,
       bumpMap: barkBump,
       bumpScale: 0.03,
+    });
+    const highlightColor = new THREE.Color(foliageColor).offsetHSL(0.02, 0.05, 0.08).getHex();
+    const leafHiMat = this.getStdMat(`env_leaf_hi_${highlightColor}`, {
+      color: highlightColor,
+      roughness: 0.75,
     });
 
     const trunk = new THREE.Mesh(
@@ -547,7 +552,6 @@ export class AssetFactory {
     trunk.receiveShadow = true;
     tree.add(trunk);
 
-    // Flared root buttresses for grounded Temple-Run-style forest realism
     const rootFlare = new THREE.Mesh(
       this.getGeo('tree_roots', () => new THREE.ConeGeometry(0.68, 0.65, 7)),
       trunkMat
@@ -556,31 +560,35 @@ export class AssetFactory {
     tree.add(rootFlare);
 
     if (isPine) {
-      const tiers = [
-        { key: 'pine_t1_v2', r: 1.75, h: 2.5, y: 2.8 },
-        { key: 'pine_t2_v2', r: 1.35, h: 2.2, y: 4.15 },
-        { key: 'pine_t3_v2', r: 0.92, h: 1.85, y: 5.35 },
+      // Soft multi-tiered stylized cypress/cedar boughs (no rigid traffic cones!)
+      const boughs: [string, number, number, number, number, number, boolean][] = [
+        ['bough_1', 0, 2.75, 0, 1.55, 0.78, false],
+        ['bough_2', -0.45, 3.35, 0.25, 1.15, 0.75, true],
+        ['bough_3', 0.45, 3.45, -0.2, 1.18, 0.75, false],
+        ['bough_4', 0, 4.15, 0, 1.25, 0.85, true],
+        ['bough_5', 0, 5.15, 0, 0.82, 0.92, true],
       ];
-      for (const t of tiers) {
-        const cone = new THREE.Mesh(
-          this.getGeo(t.key, () => new THREE.ConeGeometry(t.r, t.h, 9)),
-          leafMat
+      for (const [key, x, y, z, r, sy, hi] of boughs) {
+        const puff = new THREE.Mesh(
+          this.getGeo(key, () => new THREE.IcosahedronGeometry(r, 1)),
+          hi ? leafHiMat : leafMat
         );
-        cone.position.y = t.y;
-        cone.castShadow = true;
-        tree.add(cone);
+        puff.position.set(x, y, z);
+        puff.scale.set(1.08, sy, 1.05);
+        puff.castShadow = true;
+        tree.add(puff);
       }
     } else {
-      const crowns: [string, number, number, number, number][] = [
-        ['leaf_c1_v2', 0, 3.5, 0, 1.5],
-        ['leaf_c2_v2', -0.9, 3.0, 0.35, 1.02],
-        ['leaf_c3_v2', 0.9, 3.05, -0.28, 1.08],
-        ['leaf_c4_v2', 0.15, 4.35, 0.15, 0.92],
+      const crowns: [string, number, number, number, number, boolean][] = [
+        ['leaf_c1_v3', 0, 3.5, 0, 1.52, false],
+        ['leaf_c2_v3', -0.92, 3.0, 0.35, 1.04, true],
+        ['leaf_c3_v3', 0.92, 3.05, -0.28, 1.08, false],
+        ['leaf_c4_v3', 0.15, 4.4, 0.15, 0.96, true],
       ];
-      for (const [key, x, y, z, r] of crowns) {
+      for (const [key, x, y, z, r, hi] of crowns) {
         const puff = new THREE.Mesh(
-          this.getGeo(key, () => new THREE.DodecahedronGeometry(r, 1)),
-          leafMat
+          this.getGeo(key, () => new THREE.IcosahedronGeometry(r, 1)),
+          hi ? leafHiMat : leafMat
         );
         puff.position.set(x, y, z);
         puff.castShadow = true;
@@ -610,11 +618,21 @@ export class AssetFactory {
 
   static createWoodArchway(): THREE.Group {
     const g = new THREE.Group();
-    const barkMat = this.getStdMat('env_trunk_v2', { color: 0x613d24, roughness: 0.94 });
+    const barkMat = this.getStdMat('env_trunk_v2', { color: 0x593720, roughness: 0.92 });
+    const stoneMat = this.getStdMat('obs_stone', { color: 0x7d848a, roughness: 0.88 });
     const mossMat = this.getStdMat('obs_moss', { color: 0x6aad4b, roughness: 0.9 });
-    const glowMat = this.getStdMat('env_lantern_glow', { color: 0xffe48f, emissive: 0xffb32b, emissiveIntensity: 1.1 });
+    const glowMat = this.getStdMat('env_lantern_glow', { color: 0xffe48f, emissive: 0xffb32b, emissiveIntensity: 1.25 });
 
     for (const s of [-1, 1]) {
+      // Carved mossy stone plinth base (Temple Run ruin feel)
+      const plinth = new THREE.Mesh(
+        this.getGeo('arch_plinth', () => new THREE.BoxGeometry(1.05, 0.9, 1.05)),
+        stoneMat
+      );
+      plinth.position.set(s * 5.2, 0.45, 0);
+      plinth.castShadow = true;
+      g.add(plinth);
+
       const pillar = new THREE.Mesh(
         this.getGeo('arch_pillar', () => new THREE.CylinderGeometry(0.28, 0.38, 4.6, 8)),
         barkMat
@@ -624,10 +642,10 @@ export class AssetFactory {
       g.add(pillar);
 
       const lantern = new THREE.Mesh(
-        this.getGeo('lantern_bulb', () => new THREE.BoxGeometry(0.24, 0.3, 0.24)),
+        this.getGeo('lantern_bulb', () => new THREE.BoxGeometry(0.26, 0.32, 0.26)),
         glowMat
       );
-      lantern.position.set(s * 4.7, 3.2, 0.22);
+      lantern.position.set(s * 4.65, 3.25, 0.22);
       g.add(lantern);
     }
 
@@ -646,6 +664,26 @@ export class AssetFactory {
     );
     vine.position.set(0, 4.35, 0.15);
     g.add(vine);
+
+    // Translucent golden sunbeam shaft slanting down across the trail
+    const beamMat = this.getStdMat('sunbeam_mat', {
+      color: 0xfff0b8,
+      emissive: 0xffdf85,
+      emissiveIntensity: 0.4,
+      transparent: true,
+      opacity: 0.09,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const sunbeam = new THREE.Mesh(
+      this.getGeo('sunbeam_plane', () => new THREE.PlaneGeometry(4.2, 9.5)),
+      beamMat
+    );
+    sunbeam.position.set(0.8, 3.6, -1.5);
+    sunbeam.rotation.z = -0.35;
+    sunbeam.rotation.y = 0.22;
+    g.add(sunbeam);
+
     return g;
   }
 

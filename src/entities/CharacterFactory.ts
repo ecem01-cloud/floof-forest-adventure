@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { CharacterId } from '../core/types';
 
 export interface CharacterRig {
@@ -57,37 +58,45 @@ function createExplorerBackpack(): {
   const group = new THREE.Group();
   group.position.set(0, 0.78, 0.44);
 
-  const canvasMat = makeMat(0x4b8768, 0.85);
-  const leatherMat = makeMat(0x7c4827, 0.65);
-  const brassMat = makeMat(0xe5b949, 0.32, 0.65);
+  const canvasMat = makeMat(0x4b8768, 0.78);
+  const leatherMat = makeMat(0x7c4827, 0.55);
+  const brassMat = makeMat(0xe5b949, 0.28, 0.72);
+  const blanketMat = makeMat(0xe69f3a, 0.85);
 
-  const bodyGeo = new THREE.BoxGeometry(0.62, 0.58, 0.34);
+  const bodyGeo = new RoundedBoxGeometry(0.64, 0.6, 0.36, 3, 0.08);
   const body = new THREE.Mesh(bodyGeo, canvasMat);
   body.castShadow = true;
   group.add(body);
 
-  // Rounded flap
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.22, 0.38), leatherMat);
-  flap.position.set(0, 0.23, 0.01);
+  // Rounded leather flap
+  const flap = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.22, 0.4, 3, 0.06), leatherMat);
+  flap.position.set(0, 0.22, 0.01);
   flap.castShadow = true;
   group.add(flap);
 
+  // Rolled explorer sleeping bag strapped on top
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.58, 12), blanketMat);
+  roll.rotation.z = Math.PI / 2;
+  roll.position.set(0, 0.36, -0.02);
+  roll.castShadow = true;
+  group.add(roll);
+
   // Straps
   for (const s of [-1, 1]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.06), leatherMat);
+    const strap = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.54, 0.06, 2, 0.02), leatherMat);
     strap.position.set(s * 0.19, 0.02, 0.18);
     group.add(strap);
   }
 
   // Brass buckle
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.05), brassMat);
-  buckle.position.set(0, 0.12, 0.21);
+  const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.12, 0.06, 2, 0.02), brassMat);
+  buckle.position.set(0, 0.11, 0.21);
   group.add(buckle);
 
-  // Visible side pockets
+  // Visible rounded side pockets
   for (const s of [-1, 1]) {
-    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.22), makeMat(0x3a6e53, 0.85));
-    pocket.position.set(s * 0.34, -0.06, 0.02);
+    const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.3, 0.22, 2, 0.04), makeMat(0x3a6e53, 0.8));
+    pocket.position.set(s * 0.35, -0.06, 0.02);
     group.add(pocket);
   }
 
